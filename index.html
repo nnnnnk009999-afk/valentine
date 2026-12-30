@@ -1,0 +1,249 @@
+html
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Для тебя ❤️</title>
+    <script src="https://telegram.org"></script>
+    <style>
+        body {
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #000000;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #fff;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Мягкий пульсирующий ореол на фоне */
+        .ambient-glow {
+            position: absolute;
+            width: 260px;
+            height: 260px;
+            background: radial-gradient(circle, rgba(230, 0, 38, 0.25) 0%, rgba(0, 0, 0, 0) 70%);
+            border-radius: 50%;
+            z-index: 1;
+            animation: glowPulse 1.5s infinite 1.5s;
+            opacity: 0;
+        }
+
+        .heart-container {
+            position: relative;
+            z-index: 10;
+            animation: appear 1.5s ease-out forwards, pulse 1.5s infinite 1.5s;
+            opacity: 0;
+            transform: scale(0.2);
+            filter: drop-shadow(0 0 20px rgba(230, 0, 38, 0.8)) drop-shadow(0 0 45px rgba(230, 0, 38, 0.4));
+        }
+
+        .heart {
+            background-color: #e60026;
+            display: inline-block;
+            height: 100px;
+            margin: 0 10px;
+            position: relative;
+            top: 0;
+            transform: rotate(-45deg);
+            width: 100px;
+        }
+
+        .heart:before,
+        .heart:after {
+            content: "";
+            background-color: #e60026;
+            border-radius: 50%;
+            height: 100px;
+            position: absolute;
+            width: 100px;
+        }
+
+        .heart:before { top: -50px; left: 0; }
+        .heart:after { left: 50px; top: 0; }
+
+        .floating-text {
+            position: absolute;
+            z-index: 5;
+            font-weight: 600;
+            color: rgba(255, 220, 225, 0.9);
+            text-shadow: 0 0 12px rgba(230, 0, 38, 0.85);
+            pointer-events: none;
+            animation: floatUp 6s linear forwards;
+            white-space: nowrap;
+        }
+
+        .sound-btn {
+            position: fixed;
+            bottom: 25px;
+            right: 25px;
+            z-index: 100;
+            background: rgba(230, 0, 38, 0.15);
+            border: 1px solid rgba(230, 0, 38, 0.45);
+            color: #ffccd5;
+            border-radius: 50%;
+            width: 44px;
+            height: 44px;
+            font-size: 18px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            backdrop-filter: blur(4px);
+            transition: transform 0.2s;
+        }
+
+        .sound-btn:active {
+            transform: scale(0.9);
+        }
+
+        @keyframes appear {
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        @keyframes pulse {
+            0% {
+                transform: scale(1);
+                filter: drop-shadow(0 0 20px rgba(230, 0, 38, 0.75)) drop-shadow(0 0 40px rgba(230, 0, 38, 0.35));
+            }
+            50% {
+                transform: scale(1.15);
+                filter: drop-shadow(0 0 30px rgba(230, 0, 38, 1)) drop-shadow(0 0 65px rgba(230, 0, 38, 0.6));
+            }
+            100% {
+                transform: scale(1);
+                filter: drop-shadow(0 0 20px rgba(230, 0, 38, 0.75)) drop-shadow(0 0 40px rgba(230, 0, 38, 0.35));
+            }
+        }
+
+        @keyframes glowPulse {
+            0% { opacity: 0.5; transform: scale(0.95); }
+            50% { opacity: 1; transform: scale(1.2); }
+            100% { opacity: 0.5; transform: scale(0.95); }
+        }
+
+        @keyframes floatUp {
+            0% { opacity: 0; transform: translateY(40px) scale(0.8); }
+            20% { opacity: 1; }
+            80% { opacity: 1; }
+            100% { opacity: 0; transform: translateY(-150px) scale(1.1); }
+        }
+    </style>
+</head>
+<body>
+
+    <audio id="bg-music" src="music.m4a" type="audio/mp4" preload="auto"></audio>
+    <button class="sound-btn" id="sound-toggle" title="Включить/выключить звук">🔇</button>
+
+    <div class="ambient-glow"></div>
+    <div class="heart-container">
+        <div class="heart"></div>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        if (tg.setHeaderColor) tg.setHeaderColor('#000000');
+        if (tg.setBackgroundColor) tg.setBackgroundColor('#000000');
+
+        // === НАСТРОЙКИ МУЗЫКИ ===
+        const START_TIME = 24;      // Секунда начала (поставь 0, если в файле нет вступления)
+        const END_TIME = 175;       // Секунда бесшовного повтора (чтобы не было тишины в конце)
+        const TARGET_VOLUME = 0.15; // Громкость фона (15%)
+        // ========================
+
+        const audio = document.getElementById('bg-music');
+        const soundBtn = document.getElementById('sound-toggle');
+        let isPlaying = false;
+        let isInitialized = false;
+
+        function fadeInAudio() {
+            audio.volume = 0;
+            const fadeInterval = setInterval(() => {
+                if (audio.volume < TARGET_VOLUME - 0.01) {
+                    audio.volume = Math.min(TARGET_VOLUME, audio.volume + 0.01);
+                } else {
+                    audio.volume = TARGET_VOLUME;
+                    clearInterval(fadeInterval);
+                }
+            }, 100);
+        }
+
+        function startMusic() {
+            if (!isInitialized) {
+                audio.currentTime = START_TIME;
+                isInitialized = true;
+            }
+            audio.play().then(() => {
+                isPlaying = true;
+                soundBtn.innerText = '🔊';
+                fadeInAudio();
+            }).catch(() => {
+                isPlaying = false;
+                soundBtn.innerText = '🔇';
+            });
+        }
+
+        audio.addEventListener('timeupdate', () => {
+            if (audio.currentTime >= END_TIME) {
+                audio.currentTime = START_TIME;
+                audio.play();
+            }
+        });
+
+        window.addEventListener('load', startMusic);
+
+        document.body.addEventListener('click', () => {
+            if (!isPlaying && !isInitialized) {
+                startMusic();
+            }
+        }, { once: true });
+
+        soundBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (isPlaying) {
+                audio.pause();
+                isPlaying = false;
+                soundBtn.innerText = '🔇';
+            } else {
+                startMusic();
+            }
+        });
+
+        const phrases = [
+            "Я люблю тебя", "I love you", "Я тебе кохаю", "Te amo",
+            "Je t'aime", "Ich liebe dich", "Ti amo", "愛してる (Aishiteru)",
+            "사랑해 (Saranghae)", "我爱你 (Wǒ ài nǐ)", "أحبك (Uhibbuka)",
+            "Eu te amo", "Ik hou van jou", "Jag älskar dig", "Seni seviyorum",
+            "Kocham Cię", "Σ'αγαπώ (S'agapo)", "Mahal kita", "Anh yêu em"
+        ];
+
+        function createPhrase() {
+            const textEl = document.createElement('div');
+            textEl.classList.add('floating-text');
+            textEl.innerText = phrases[Math.floor(Math.random() * phrases.length)];
+            
+            const x = Math.random() * (window.innerWidth - 150) + 20;
+            const y = Math.random() * (window.innerHeight - 100) + 50;
+            
+            textEl.style.left = `${x}px`;
+            textEl.style.top = `${y}px`;
+            textEl.style.fontSize = `${Math.floor(Math.random() * 14) + 16}px`;
+
+            document.body.appendChild(textEl);
+
+            setTimeout(() => {
+                textEl.remove();
+            }, 6000);
+        }
+
+        setTimeout(() => {
+            setInterval(createPhrase, 500);
+        }, 1200);
+    </script>
+</body>
+</html>
