@@ -1,4 +1,3 @@
-html
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -21,7 +20,6 @@ html
             -webkit-tap-highlight-color: transparent;
         }
 
-        /* Мягкий пульсирующий ореол на фоне */
         .ambient-glow {
             position: absolute;
             width: 260px;
@@ -136,7 +134,7 @@ html
 </head>
 <body>
 
-    <audio id="bg-music" src="music.m4a" type="audio/mp4" preload="auto"></audio>
+    <audio id="bg-music" src="music.m4a" preload="auto"></audio>
     <button class="sound-btn" id="sound-toggle" title="Включить/выключить звук">🔇</button>
 
     <div class="ambient-glow"></div>
@@ -145,16 +143,16 @@ html
     </div>
 
     <script>
-        const tg = window.Telegram.WebApp;
-        tg.expand();
-        if (tg.setHeaderColor) tg.setHeaderColor('#000000');
-        if (tg.setBackgroundColor) tg.setBackgroundColor('#000000');
+        if (window.Telegram && window.Telegram.WebApp) {
+            const tg = window.Telegram.WebApp;
+            tg.expand();
+            if (tg.setHeaderColor) tg.setHeaderColor('#000000');
+            if (tg.setBackgroundColor) tg.setBackgroundColor('#000000');
+        }
 
-        // === НАСТРОЙКИ МУЗЫКИ ===
-        const START_TIME = 24;      // Секунда начала (поставь 0, если в файле нет вступления)
-        const END_TIME = 175;       // Секунда бесшовного повтора (чтобы не было тишины в конце)
-        const TARGET_VOLUME = 0.15; // Громкость фона (15%)
-        // ========================
+        const START_TIME = 24;
+        const END_TIME = 175;
+        const TARGET_VOLUME = 0.25;
 
         const audio = document.getElementById('bg-music');
         const soundBtn = document.getElementById('sound-toggle');
@@ -165,7 +163,7 @@ html
             audio.volume = 0;
             const fadeInterval = setInterval(() => {
                 if (audio.volume < TARGET_VOLUME - 0.01) {
-                    audio.volume = Math.min(TARGET_VOLUME, audio.volume + 0.01);
+                    audio.volume = Math.min(TARGET_VOLUME, audio.volume + 0.02);
                 } else {
                     audio.volume = TARGET_VOLUME;
                     clearInterval(fadeInterval);
@@ -198,10 +196,10 @@ html
         window.addEventListener('load', startMusic);
 
         document.body.addEventListener('click', () => {
-            if (!isPlaying && !isInitialized) {
+            if (!isPlaying) {
                 startMusic();
             }
-        }, { once: true });
+        });
 
         soundBtn.addEventListener('click', (e) => {
             e.stopPropagation();
